@@ -1,3 +1,4 @@
+
 const express = require('express');
 const fs = require('fs');
 const path = require('path');
@@ -15,37 +16,55 @@ function obtenerProductos() {
 }
 
 function guardarProductos(productos) {
-    fs.writeFileSync(archivoProductos, JSON.stringify(productos, null, 2));
+    fs.writeFileSync(
+        archivoProductos,
+        JSON.stringify(productos, null, 2)
+    );
 }
 
+// Validar los datos recibidos
+function validarProducto(datos) {
+    const { nombre, precio, stock, categoria } = datos;
 
+    if (
+        !nombre ||
+        precio === undefined ||
+        stock === undefined ||
+        !categoria ||
+        !Number.isFinite(Number(precio)) ||
+        Number(precio) < 0 ||
+        !Number.isInteger(Number(stock)) ||
+        Number(stock) < 0
+    ) {
+        return false;
+    }
+
+    return true;
+}
+
+// Obtener todos los productos
 app.get('/api/productos', (req, res) => {
     res.json(obtenerProductos());
 });
 
-
+// Crear un producto
 app.post('/api/productos', (req, res) => {
-    const { nombre, descripcion, precio, stock, categoria } = req.body;
-
-    if (!nombre || precio === undefined || stock === undefined || !categoria) {
-        return res.status(400).json({ mensaje: 'Completa los campos obligatorios' });
-    }
-
-    if (Number(precio) < 0 || Number(stock) < 0 ||
-        !Number.isFinite(Number(precio)) ||
-        !Number.isInteger(Number(stock))) {
-        return res.status(400).json({ mensaje: 'Precio o stock inválido' });
+    if (!validarProducto(req.body)) {
+        return res.status(400).json({
+            mensaje: 'Datos del producto inválidos'
+        });
     }
 
     const productos = obtenerProductos();
 
     const nuevoProducto = {
         id: Date.now().toString(),
-        nombre,
-        descripcion: descripcion || '',
-        precio: Number(precio),
-        stock: Number(stock),
-        categoria
+        nombre: req.body.nombre.trim(),
+        descripcion: req.body.descripcion || '',
+        precio: Number(req.body.precio),
+        stock: Number(req.body.stock),
+        categoria: req.body.categoria,
+        disponible: req.body.disponible !== false
     };
 
     productos.push(nuevoProducto);
@@ -54,30 +73,36 @@ app.post('/api/productos', (req, res) => {
     res.status(201).json(nuevoProducto);
 });
 
-
+// Actualizar un producto
 app.put('/api/productos/:id', (req, res) => {
     const productos = obtenerProductos();
-    const indice = productos.findIndex(p => p.id === req.params.id);
+
+    const indice = productos.findIndex(
+        producto => String(producto.id) === String(req.params.id)
+    );
 
     if (indice === -1) {
-        return res.status(404).json({ mensaje: 'Producto no encontrado' });
+        return res.status(404).json({
+            mensaje: 'Producto no encontrado'
+        });
     }
 
-    const { nombre, descripcion, precio, stock, categoria } = req.body;
-
-    if (!nombre || precio === undefined || stock === undefined || !categoria ||
-        !Number.isFinite(Number(precio)) || Number(precio) < 0 ||
-        !Number.isInteger(Number(stock)) || Number(stock) < 0) {
-        return res.status(400).json({ mensaje: 'Datos del producto inválidos' });
+    if (!validarProducto(req.body)) {
+        return res.status(400).json({
+            mensaje: 'Datos del producto inválidos'
+        });
     }
+
+    const productoAnterior = productos[indice];
 
     productos[indice] = {
-        id: req.params.id,
-        nombre,
-        descripcion: descripcion || '',
-        precio: Number(precio),
-        stock: Number(stock),
-        categoria
+        id: productoAnterior.id,
+        nombre: req.body.nombre.trim(),
+        descripcion: req.body.descripcion || '',
+        precio: Number(req.body.precio),
+        stock: Number(req.body.stock),
+        categoria: req.body.categoria,
+        disponible: req.body.disponible !== false
     };
 
     guardarProductos(productos);
@@ -85,20 +110,29 @@ app.put('/api/productos/:id', (req, res) => {
     res.json(productos[indice]);
 });
 
-
+// Eliminar un producto
 app.delete('/api/productos/:id', (req, res) => {
     let productos = obtenerProductos();
 
-    const existe = productos.some(p => p.id === req.params.id);
+    const existe = productos.some(
+        producto => String(producto.id) === String(req.params.id)
+    );
 
     if (!existe) {
-        return res.status(404).json({ mensaje: 'Producto no encontrado' });
+        return res.status(404).json({
+            mensaje: 'Producto no encontrado'
+        });
     }
 
-    productos = productos.filter(p => p.id !== req.params.id);
+    productos = productos.filter(
+        producto => String(producto.id) !== String(req.params.id)
+    );
+
     guardarProductos(productos);
 
-    res.json({ mensaje: 'Producto eliminado correctamente' });
+    res.json({
+        mensaje: 'Producto eliminado correctamente'
+    });
 });
 
 app.listen(PORT, () => {
