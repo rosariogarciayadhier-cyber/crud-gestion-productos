@@ -21,6 +21,15 @@ const formatoMoneda = new Intl.NumberFormat('es-DO', {
     currency: 'DOP'
 });
 
+// Normalizar texto para facilitar las búsquedas.
+function normalizarTexto(texto = '') {
+    return String(texto)
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .toLowerCase()
+        .trim();
+}
+
 // Escapar caracteres HTML para evitar inyección de código.
 function escaparHTML(texto = '') {
     return String(texto)
@@ -138,16 +147,17 @@ function obtenerProductosFiltrados() {
 
     let resultado = [...productos];
 
-    const texto = busqueda.value.toLowerCase().trim();
+    const texto = normalizarTexto(busqueda.value);
     const categoria = filtroCategoria.value;
     const disponibilidad = filtroDisponibilidad.value;
     const orden = ordenProductos.value;
 
-    // Búsqueda por nombre o descripción.
+    // Búsqueda por nombre, descripción o categoría.
     if (texto) {
         resultado = resultado.filter(producto =>
-            String(producto.nombre || '').toLowerCase().includes(texto) ||
-            String(producto.descripcion || '').toLowerCase().includes(texto)
+            normalizarTexto(producto.nombre).includes(texto) ||
+            normalizarTexto(producto.descripcion).includes(texto) ||
+            normalizarTexto(producto.categoria).includes(texto)
         );
     }
 
@@ -291,7 +301,7 @@ function mostrarProductos() {
     }).join('');
 }
 
-// Abrir formulario para crear productos.
+
 function abrirFormulario() {
 
     formProducto.reset();
@@ -307,7 +317,7 @@ function abrirFormulario() {
     modalProducto.setAttribute('aria-hidden', 'false');
 }
 
-// Cerrar formulario.
+
 function cerrarFormulario() {
 
     modalProducto.classList.remove('active');
@@ -315,7 +325,7 @@ function cerrarFormulario() {
     modalProducto.setAttribute('aria-hidden', 'true');
 }
 
-// Editar producto existente.
+
 function editarProducto(id) {
 
     const producto = productos.find(
@@ -447,7 +457,7 @@ formProducto.addEventListener('submit', async event => {
     }
 });
 
-
+// Eliminar producto.
 async function eliminarProducto(id) {
 
     if (!id) return;
@@ -486,7 +496,6 @@ async function eliminarProducto(id) {
         alert(error.message);
     }
 }
-
 
 tablaProductos.addEventListener('click', event => {
 
@@ -532,3 +541,4 @@ filtroDisponibilidad.addEventListener('change', mostrarProductos);
 
 
 cargarProductos();
+
