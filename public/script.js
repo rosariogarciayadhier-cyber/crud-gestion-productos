@@ -1,3 +1,4 @@
+
 const API_URL = '/api/productos';
 
 let productos = [];
@@ -44,6 +45,34 @@ function mostrarProductos() {
         const coincideCategoria = categoria === '' || producto.categoria === categoria;
 
         return coincideNombre && coincideCategoria;
+    });
+
+   
+    const orden = document.getElementById('ordenProductos').value;
+
+    filtrados.sort((a, b) => {
+        switch (orden) {
+            case 'nombre-asc':
+                return a.nombre.localeCompare(b.nombre);
+
+            case 'nombre-desc':
+                return b.nombre.localeCompare(a.nombre);
+
+            case 'precio-asc':
+                return Number(a.precio) - Number(b.precio);
+
+            case 'precio-desc':
+                return Number(b.precio) - Number(a.precio);
+
+            case 'stock-asc':
+                return Number(a.stock) - Number(b.stock);
+
+            case 'stock-desc':
+                return Number(b.stock) - Number(a.stock);
+
+            default:
+                return 0;
+        }
     });
 
     if (filtrados.length === 0) {
@@ -210,8 +239,11 @@ document.getElementById('tablaProductos').addEventListener('click', (evento) => 
     }
 });
 
+
 document.getElementById('busqueda').addEventListener('input', mostrarProductos);
 
 document.getElementById('filtroCategoria').addEventListener('change', mostrarProductos);
+
+document.getElementById('ordenProductos').addEventListener('change', mostrarProductos);
 
 cargarProductos();
