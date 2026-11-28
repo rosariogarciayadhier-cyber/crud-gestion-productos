@@ -538,7 +538,19 @@ filtroCategoria.addEventListener('change', mostrarProductos);
 ordenProductos.addEventListener('change', mostrarProductos);
 
 filtroDisponibilidad.addEventListener('change', mostrarProductos);
+// Limpiar todos los filtros
+const btnLimpiarFiltros = document.getElementById('limpiarFiltros');
 
+if (btnLimpiarFiltros) {
+    btnLimpiarFiltros.addEventListener('click', () => {
+        busqueda.value =  '';
+        filtroCategoria.value = '';
+        ordenProductos.value = '';
+        filtroDisponibilidad.value = 'todos';
+
+        mostrarProductos();
+    });
+}
 
 cargarProductos();
 
