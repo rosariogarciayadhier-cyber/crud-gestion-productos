@@ -21,7 +21,7 @@ async function cargarProductos() {
     } catch (error) {
         console.error(error);
         document.getElementById('tablaProductos').innerHTML =
-            '<tr><td colspan="5" class="empty">Error al conectar con el servidor.</td></tr>';
+            '<tr><td colspan="6" class="empty">Error al conectar con el servidor.</td></tr>';
     }
 }
 
@@ -39,37 +39,37 @@ function mostrarProductos() {
     const tabla = document.getElementById('tablaProductos');
     const busqueda = document.getElementById('busqueda').value.toLowerCase();
     const categoria = document.getElementById('filtroCategoria').value;
+    const disponibilidad = document.getElementById('filtroDisponibilidad').value;
 
     const filtrados = productos.filter(producto => {
         const coincideNombre = producto.nombre.toLowerCase().includes(busqueda);
         const coincideCategoria = categoria === '' || producto.categoria === categoria;
+        const disponible = producto.disponible !== false;
 
-        return coincideNombre && coincideCategoria;
+        const coincideDisponibilidad =
+            disponibilidad === 'todos' ||
+            (disponibilidad === 'disponibles' && disponible) ||
+            (disponibilidad === 'no-disponibles' && !disponible);
+
+        return coincideNombre && coincideCategoria && coincideDisponibilidad;
     });
 
-   
     const orden = document.getElementById('ordenProductos').value;
 
     filtrados.sort((a, b) => {
         switch (orden) {
             case 'nombre-asc':
                 return a.nombre.localeCompare(b.nombre);
-
             case 'nombre-desc':
                 return b.nombre.localeCompare(a.nombre);
-
             case 'precio-asc':
                 return Number(a.precio) - Number(b.precio);
-
             case 'precio-desc':
                 return Number(b.precio) - Number(a.precio);
-
             case 'stock-asc':
                 return Number(a.stock) - Number(b.stock);
-
             case 'stock-desc':
                 return Number(b.stock) - Number(a.stock);
-
             default:
                 return 0;
         }
@@ -78,7 +78,7 @@ function mostrarProductos() {
     if (filtrados.length === 0) {
         tabla.innerHTML = `
             <tr>
-                <td colspan="5" class="empty">No se encontraron productos.</td>
+                <td colspan="6" class="empty">No se encontraron productos.</td>
             </tr>
         `;
         return;
@@ -96,6 +96,11 @@ function mostrarProductos() {
                 minimumFractionDigits: 2
             })}</td>
             <td>${producto.stock}</td>
+            <td>
+                <span class="badge">
+                    ${producto.disponible !== false ? 'Disponible' : 'No disponible'}
+                </span>
+            </td>
             <td>
                 <button class="action-btn edit-btn" data-action="editar" data-id="${escaparHTML(producto.id)}">
                     Editar
@@ -129,7 +134,6 @@ function actualizarEstadisticas() {
 
 function abrirFormulario(producto = null) {
     formulario.reset();
-
     document.getElementById('productoId').value = '';
 
     if (producto) {
@@ -137,13 +141,16 @@ function abrirFormulario(producto = null) {
 
         document.getElementById('productoId').value = producto.id;
         document.getElementById('nombre').value = producto.nombre;
-        document.getElementById('descripcion').value = producto.descripcion;
+        document.getElementById('descripcion').value = producto.descripcion || '';
         document.getElementById('categoria').value = producto.categoria;
         document.getElementById('precio').value = producto.precio;
         document.getElementById('stock').value = producto.stock;
+        document.getElementById('disponible').value =
+            String(producto.disponible !== false);
 
     } else {
         document.getElementById('tituloModal').textContent = 'Nuevo producto';
+        document.getElementById('disponible').value = 'true';
     }
 
     modal.style.display = 'flex';
@@ -163,7 +170,8 @@ formulario.addEventListener('submit', async (evento) => {
         descripcion: document.getElementById('descripcion').value.trim(),
         categoria: document.getElementById('categoria').value,
         precio: Number(document.getElementById('precio').value),
-        stock: Number(document.getElementById('stock').value)
+        stock: Number(document.getElementById('stock').value),
+        disponible: document.getElementById('disponible').value === 'true'
     };
 
     try {
@@ -212,7 +220,6 @@ async function eliminarProducto(id) {
         }
 
         alert('Producto eliminado correctamente');
-
         await cargarProductos();
 
     } catch (error) {
@@ -239,11 +246,10 @@ document.getElementById('tablaProductos').addEventListener('click', (evento) => 
     }
 });
 
-
 document.getElementById('busqueda').addEventListener('input', mostrarProductos);
-
 document.getElementById('filtroCategoria').addEventListener('change', mostrarProductos);
-
 document.getElementById('ordenProductos').addEventListener('change', mostrarProductos);
+document.getElementById('filtroDisponibilidad').addEventListener('change', mostrarProductos);
 
 cargarProductos();
+
