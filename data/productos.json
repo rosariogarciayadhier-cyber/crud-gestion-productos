@@ -1,1 +1,26 @@
-[]
+[
+  {
+    "id": "1795828305787",
+    "nombre": "mouse",
+    "descripcion": "inalambrico",
+    "precio": 895,
+    "stock": 300,
+    "categoria": "Tecnología"
+  },
+  {
+    "id": "1795828441073",
+    "nombre": "laptop",
+    "descripcion": "i5 12 16 ram 5050",
+    "precio": 50000,
+    "stock": 10,
+    "categoria": "Tecnología"
+  },
+  {
+    "id": "1795828510170",
+    "nombre": "sc",
+    "descripcion": "cwsc",
+    "precio": 35,
+    "stock": 56,
+    "categoria": "Accesorios"
+  }
+]
