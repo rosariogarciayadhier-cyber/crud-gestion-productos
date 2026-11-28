@@ -106,6 +106,12 @@
                     <option value="stock-asc">Stock (menor a mayor)</option>
                     <option value="stock-desc">Stock (mayor a menor)</option>
                 </select>
+
+                <select id="filtroDisponibilidad">
+                    <option value="todos">Todas las disponibilidades</option>
+                    <option value="disponibles">Solo disponibles</option>
+                    <option value="no-disponibles">No disponibles</option>
+                </select>
             </div>
 
             <div class="table-container">
@@ -116,12 +122,14 @@
                             <th>CATEGORÍA</th>
                             <th>PRECIO</th>
                             <th>STOCK</th>
+                            <th>DISPONIBILIDAD</th>
                             <th>ACCIONES</th>
                         </tr>
                     </thead>
+
                     <tbody id="tablaProductos">
                         <tr>
-                            <td colspan="5">Cargando productos...</td>
+                            <td colspan="6">Cargando productos...</td>
                         </tr>
                     </tbody>
                 </table>
@@ -137,6 +145,7 @@
 
     <div class="modal" id="modalProducto">
         <div class="modal-content">
+
             <div class="modal-header">
                 <div>
                     <h2 id="tituloModal">Nuevo producto</h2>
@@ -176,6 +185,12 @@
                     </div>
                 </div>
 
+                <label for="disponible">Disponibilidad del producto</label>
+                <select id="disponible" required>
+                    <option value="true">Disponible</option>
+                    <option value="false">No disponible</option>
+                </select>
+
                 <div class="modal-actions">
                     <button type="button" class="btn-secondary" onclick="cerrarFormulario()">Cancelar</button>
                     <button type="submit" class="btn-primary">Guardar producto</button>
@@ -188,3 +203,6 @@
     <script src="script.js"></script>
 </body>
 </html>
+
+
+
