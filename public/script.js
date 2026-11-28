@@ -3,253 +3,532 @@ const API_URL = '/api/productos';
 
 let productos = [];
 
-const formulario = document.getElementById('formProducto');
-const modal = document.getElementById('modalProducto');
+const tablaProductos = document.getElementById('tablaProductos');
+const formProducto = document.getElementById('formProducto');
+const modalProducto = document.getElementById('modalProducto');
 
+const btnNuevoProducto = document.getElementById('btnNuevoProducto');
+const btnCerrarModal = document.getElementById('btnCerrarModal');
+const btnCancelarModal = document.getElementById('btnCancelarModal');
+
+const busqueda = document.getElementById('busqueda');
+const filtroCategoria = document.getElementById('filtroCategoria');
+const ordenProductos = document.getElementById('ordenProductos');
+const filtroDisponibilidad = document.getElementById('filtroDisponibilidad');
+
+const formatoMoneda = new Intl.NumberFormat('es-DO', {
+    style: 'currency',
+    currency: 'DOP'
+});
+
+// Escapar caracteres HTML para evitar inyección de código.
+function escaparHTML(texto = '') {
+    return String(texto)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+}
+
+// Convertir valores a números seguros.
+function toNumeroSeguro(valor, porDefecto = 0) {
+    const numero = Number(valor);
+
+    return Number.isFinite(numero) ? numero : porDefecto;
+}
+
+// Determinar disponibilidad del producto.
+function estaDisponible(producto) {
+    return producto.disponible !== false &&
+           toNumeroSeguro(producto.stock) > 0;
+}
+
+// Obtener mensajes de error del servidor.
+async function obtenerMensajeError(respuesta, mensajePorDefecto) {
+    try {
+        const data = await respuesta.json();
+
+        return data.mensaje ||
+               data.message ||
+               mensajePorDefecto;
+
+    } catch {
+        return mensajePorDefecto;
+    }
+}
+
+// Cargar productos desde la API.
 async function cargarProductos() {
     try {
         const respuesta = await fetch(API_URL);
 
         if (!respuesta.ok) {
-            throw new Error('No se pudieron cargar los productos');
+            const mensaje = await obtenerMensajeError(
+                respuesta,
+                'Error al cargar productos'
+            );
+
+            throw new Error(mensaje);
         }
 
-        productos = await respuesta.json();
+        const datos = await respuesta.json();
+
+        productos = Array.isArray(datos) ? datos : [];
+
         mostrarProductos();
         actualizarEstadisticas();
 
     } catch (error) {
-        console.error(error);
-        document.getElementById('tablaProductos').innerHTML =
-            '<tr><td colspan="6" class="empty">Error al conectar con el servidor.</td></tr>';
+        console.error('Error:', error);
+
+        tablaProductos.innerHTML = `
+            <tr>
+                <td colspan="6">
+                    Error al cargar los productos:
+                    ${escaparHTML(error.message)}
+                </td>
+            </tr>
+        `;
     }
 }
 
-function escaparHTML(texto) {
-    return String(texto).replace(/[&<>"']/g, caracter => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    })[caracter]);
+// Actualizar estadísticas del inventario.
+function actualizarEstadisticas() {
+
+    const total = productos.length;
+
+    const valorTotal = productos.reduce((suma, producto) => {
+        const precio = toNumeroSeguro(producto.precio);
+        const stock = toNumeroSeguro(producto.stock);
+
+        return suma + (precio * stock);
+    }, 0);
+
+    const pocoStock = productos.filter(producto => {
+        const stock = toNumeroSeguro(producto.stock);
+
+        return stock > 0 && stock <= 5;
+    }).length;
+
+    const disponibles = productos.filter(
+        producto => estaDisponible(producto)
+    ).length;
+
+    const agotados = productos.filter(
+        producto => toNumeroSeguro(producto.stock) === 0
+    ).length;
+
+    document.getElementById('totalProductos').textContent = total;
+
+    document.getElementById('valorInventario').textContent =
+        formatoMoneda.format(valorTotal);
+
+    document.getElementById('stockBajo').textContent = pocoStock;
+
+    document.getElementById('productosDisponibles').textContent =
+        disponibles;
+
+    document.getElementById('productosAgotados').textContent =
+        agotados;
 }
 
+// Aplicar búsqueda, filtros y ordenamiento.
+function obtenerProductosFiltrados() {
+
+    let resultado = [...productos];
+
+    const texto = busqueda.value.toLowerCase().trim();
+    const categoria = filtroCategoria.value;
+    const disponibilidad = filtroDisponibilidad.value;
+    const orden = ordenProductos.value;
+
+    // Búsqueda por nombre o descripción.
+    if (texto) {
+        resultado = resultado.filter(producto =>
+            String(producto.nombre || '').toLowerCase().includes(texto) ||
+            String(producto.descripcion || '').toLowerCase().includes(texto)
+        );
+    }
+
+    // Filtro por categoría.
+    if (categoria) {
+        resultado = resultado.filter(
+            producto => producto.categoria === categoria
+        );
+    }
+
+    // Filtro por disponibilidad.
+    if (disponibilidad === 'disponibles') {
+        resultado = resultado.filter(
+            producto => estaDisponible(producto)
+        );
+    }
+
+    if (disponibilidad === 'no-disponibles') {
+        resultado = resultado.filter(
+            producto => !estaDisponible(producto)
+        );
+    }
+
+    // Ordenamiento.
+    switch (orden) {
+
+        case 'nombre-asc':
+            resultado.sort((a, b) =>
+                String(a.nombre || '').localeCompare(
+                    String(b.nombre || ''),
+                    'es',
+                    { sensitivity: 'base' }
+                )
+            );
+            break;
+
+        case 'nombre-desc':
+            resultado.sort((a, b) =>
+                String(b.nombre || '').localeCompare(
+                    String(a.nombre || ''),
+                    'es',
+                    { sensitivity: 'base' }
+                )
+            );
+            break;
+
+        case 'precio-asc':
+            resultado.sort((a, b) =>
+                toNumeroSeguro(a.precio) - toNumeroSeguro(b.precio)
+            );
+            break;
+
+        case 'precio-desc':
+            resultado.sort((a, b) =>
+                toNumeroSeguro(b.precio) - toNumeroSeguro(a.precio)
+            );
+            break;
+
+        case 'stock-asc':
+            resultado.sort((a, b) =>
+                toNumeroSeguro(a.stock) - toNumeroSeguro(b.stock)
+            );
+            break;
+
+        case 'stock-desc':
+            resultado.sort((a, b) =>
+                toNumeroSeguro(b.stock) - toNumeroSeguro(a.stock)
+            );
+            break;
+    }
+
+    return resultado;
+}
+
+// Mostrar productos en la tabla.
 function mostrarProductos() {
-    const tabla = document.getElementById('tablaProductos');
-    const busqueda = document.getElementById('busqueda').value.toLowerCase();
-    const categoria = document.getElementById('filtroCategoria').value;
-    const disponibilidad = document.getElementById('filtroDisponibilidad').value;
 
-    const filtrados = productos.filter(producto => {
-        const coincideNombre = producto.nombre.toLowerCase().includes(busqueda);
-        const coincideCategoria = categoria === '' || producto.categoria === categoria;
-        const disponible = producto.disponible !== false;
+    const resultado = obtenerProductosFiltrados();
 
-        const coincideDisponibilidad =
-            disponibilidad === 'todos' ||
-            (disponibilidad === 'disponibles' && disponible) ||
-            (disponibilidad === 'no-disponibles' && !disponible);
-
-        return coincideNombre && coincideCategoria && coincideDisponibilidad;
-    });
-
-    const orden = document.getElementById('ordenProductos').value;
-
-    filtrados.sort((a, b) => {
-        switch (orden) {
-            case 'nombre-asc':
-                return a.nombre.localeCompare(b.nombre);
-            case 'nombre-desc':
-                return b.nombre.localeCompare(a.nombre);
-            case 'precio-asc':
-                return Number(a.precio) - Number(b.precio);
-            case 'precio-desc':
-                return Number(b.precio) - Number(a.precio);
-            case 'stock-asc':
-                return Number(a.stock) - Number(b.stock);
-            case 'stock-desc':
-                return Number(b.stock) - Number(a.stock);
-            default:
-                return 0;
-        }
-    });
-
-    if (filtrados.length === 0) {
-        tabla.innerHTML = `
+    if (resultado.length === 0) {
+        tablaProductos.innerHTML = `
             <tr>
-                <td colspan="6" class="empty">No se encontraron productos.</td>
+                <td colspan="6">No se encontraron productos.</td>
             </tr>
         `;
         return;
     }
 
-    tabla.innerHTML = filtrados.map(producto => `
-        <tr>
-            <td>
-                <strong>${escaparHTML(producto.nombre)}</strong>
-                <br>
-                <small>${escaparHTML(producto.descripcion || '')}</small>
-            </td>
-            <td><span class="badge">${escaparHTML(producto.categoria)}</span></td>
-            <td>RD$ ${Number(producto.precio).toLocaleString('es-DO', {
-                minimumFractionDigits: 2
-            })}</td>
-            <td>${producto.stock}</td>
-            <td>
-                <span class="badge">
-                    ${producto.disponible !== false ? 'Disponible' : 'No disponible'}
-                </span>
-            </td>
-            <td>
-                <button class="action-btn edit-btn" data-action="editar" data-id="${escaparHTML(producto.id)}">
-                    Editar
-                </button>
-                <button class="action-btn delete-btn" data-action="eliminar" data-id="${escaparHTML(producto.id)}">
-                    Eliminar
-                </button>
-            </td>
-        </tr>
-    `).join('');
+    tablaProductos.innerHTML = resultado.map(producto => {
+
+        const disponible = estaDisponible(producto);
+        const precio = toNumeroSeguro(producto.precio);
+        const stock = toNumeroSeguro(producto.stock);
+
+        const idSeguro = escaparHTML(producto.id);
+
+        return `
+            <tr>
+                <td>
+                    <strong>${escaparHTML(producto.nombre)}</strong>
+                    <br>
+                    <small>
+                        ${escaparHTML(producto.descripcion || '')}
+                    </small>
+                </td>
+
+                <td>${escaparHTML(producto.categoria || '')}</td>
+
+                <td>${formatoMoneda.format(precio)}</td>
+
+                <td>${stock}</td>
+
+                <td>
+                    <span class="${disponible ? 'badge-success' : 'badge-danger'}">
+                        ${disponible ? 'Disponible' : 'No disponible'}
+                    </span>
+                </td>
+
+                <td>
+                    <button
+                        type="button"
+                        class="btn-edit"
+                        data-action="edit"
+                        data-id="${idSeguro}"
+                    >
+                        Editar
+                    </button>
+
+                    <button
+                        type="button"
+                        class="btn-delete"
+                        data-action="delete"
+                        data-id="${idSeguro}"
+                    >
+                        Eliminar
+                    </button>
+                </td>
+            </tr>
+        `;
+
+    }).join('');
 }
 
-function actualizarEstadisticas() {
-    const total = productos.length;
+// Abrir formulario para crear productos.
+function abrirFormulario() {
 
-    const valor = productos.reduce((suma, producto) => {
-        return suma + producto.precio * producto.stock;
-    }, 0);
+    formProducto.reset();
 
-    const stockBajo = productos.filter(producto => producto.stock <= 5).length;
-
-    document.getElementById('totalProductos').textContent = total;
-
-    document.getElementById('valorInventario').textContent =
-        'RD$ ' + valor.toLocaleString('es-DO', {
-            minimumFractionDigits: 2
-        });
-
-    document.getElementById('stockBajo').textContent = stockBajo;
-}
-
-function abrirFormulario(producto = null) {
-    formulario.reset();
     document.getElementById('productoId').value = '';
 
-    if (producto) {
-        document.getElementById('tituloModal').textContent = 'Editar producto';
+    document.getElementById('tituloModal').textContent =
+        'Nuevo producto';
 
-        document.getElementById('productoId').value = producto.id;
-        document.getElementById('nombre').value = producto.nombre;
-        document.getElementById('descripcion').value = producto.descripcion || '';
-        document.getElementById('categoria').value = producto.categoria;
-        document.getElementById('precio').value = producto.precio;
-        document.getElementById('stock').value = producto.stock;
-        document.getElementById('disponible').value =
-            String(producto.disponible !== false);
+    document.getElementById('disponible').value = 'true';
 
-    } else {
-        document.getElementById('tituloModal').textContent = 'Nuevo producto';
-        document.getElementById('disponible').value = 'true';
+    modalProducto.classList.add('active');
+    modalProducto.setAttribute('aria-hidden', 'false');
+}
+
+// Cerrar formulario.
+function cerrarFormulario() {
+
+    modalProducto.classList.remove('active');
+
+    modalProducto.setAttribute('aria-hidden', 'true');
+}
+
+// Editar producto existente.
+function editarProducto(id) {
+
+    const producto = productos.find(
+        item => String(item.id) === String(id)
+    );
+
+    if (!producto) {
+        alert('Producto no encontrado.');
+        return;
     }
 
-    modal.style.display = 'flex';
+    document.getElementById('productoId').value = producto.id ?? '';
+
+    document.getElementById('nombre').value =
+        producto.nombre ?? '';
+
+    document.getElementById('descripcion').value =
+        producto.descripcion ?? '';
+
+    document.getElementById('categoria').value =
+        producto.categoria ?? '';
+
+    document.getElementById('precio').value =
+        toNumeroSeguro(producto.precio);
+
+    document.getElementById('stock').value =
+        toNumeroSeguro(producto.stock);
+
+    // Conservar la disponibilidad original.
+    document.getElementById('disponible').value =
+        String(producto.disponible !== false);
+
+    document.getElementById('tituloModal').textContent =
+        'Editar producto';
+
+    modalProducto.classList.add('active');
+
+    modalProducto.setAttribute('aria-hidden', 'false');
 }
 
-function cerrarFormulario() {
-    modal.style.display = 'none';
-}
+// Crear o actualizar producto.
+formProducto.addEventListener('submit', async event => {
 
-formulario.addEventListener('submit', async (evento) => {
-    evento.preventDefault();
+    event.preventDefault();
 
-    const id = document.getElementById('productoId').value;
+    const id = document.getElementById('productoId').value.trim();
 
-    const producto = {
-        nombre: document.getElementById('nombre').value.trim(),
-        descripcion: document.getElementById('descripcion').value.trim(),
-        categoria: document.getElementById('categoria').value,
-        precio: Number(document.getElementById('precio').value),
-        stock: Number(document.getElementById('stock').value),
-        disponible: document.getElementById('disponible').value === 'true'
+    const nombre = document.getElementById('nombre').value.trim();
+
+    const descripcion =
+        document.getElementById('descripcion').value.trim();
+
+    const categoria =
+        document.getElementById('categoria').value;
+
+    const precio =
+        toNumeroSeguro(document.getElementById('precio').value);
+
+    const stock = Math.max(
+        0,
+        Math.trunc(
+            toNumeroSeguro(document.getElementById('stock').value)
+        )
+    );
+
+    const disponible =
+        document.getElementById('disponible').value === 'true';
+
+    if (!nombre) {
+        alert('El nombre del producto es obligatorio.');
+        return;
+    }
+
+    if (precio < 0 || stock < 0) {
+        alert('El precio y el stock no pueden ser negativos.');
+        return;
+    }
+
+    const payload = {
+        nombre,
+        descripcion,
+        categoria,
+        precio,
+        stock,
+        disponible
     };
 
     try {
-        const respuesta = await fetch(
-            id ? `${API_URL}/${encodeURIComponent(id)}` : API_URL,
-            {
-                method: id ? 'PUT' : 'POST',
-                headers: {
-                    'Content-Type': 'application/json'
-                },
-                body: JSON.stringify(producto)
-            }
-        );
 
-        const resultado = await respuesta.json();
+        const url = id
+            ? `${API_URL}/${encodeURIComponent(id)}`
+            : API_URL;
+
+        const metodo = id ? 'PUT' : 'POST';
+
+        const respuesta = await fetch(url, {
+            method: metodo,
+            headers: {
+                'Content-Type': 'application/json'
+            },
+            body: JSON.stringify(payload)
+        });
 
         if (!respuesta.ok) {
-            throw new Error(resultado.mensaje || 'No se pudo guardar el producto');
+
+            const mensaje = await obtenerMensajeError(
+                respuesta,
+                'No se pudo guardar el producto'
+            );
+
+            throw new Error(mensaje);
         }
 
-        alert(id ? 'Producto actualizado correctamente' : 'Producto registrado correctamente');
-
         cerrarFormulario();
+
         await cargarProductos();
 
+        alert(
+            id
+                ? 'Producto actualizado correctamente.'
+                : 'Producto creado correctamente.'
+        );
+
     } catch (error) {
+
+        console.error('Error:', error);
+
         alert(error.message);
     }
 });
 
-async function eliminarProducto(id) {
-    const confirmar = confirm('¿Estás seguro de eliminar este producto?');
 
-    if (!confirmar) return;
+async function eliminarProducto(id) {
+
+    if (!id) return;
+
+    if (!confirm('¿Deseas eliminar este producto?')) {
+        return;
+    }
 
     try {
+
         const respuesta = await fetch(
             `${API_URL}/${encodeURIComponent(id)}`,
-            { method: 'DELETE' }
+            {
+                method: 'DELETE'
+            }
         );
 
-        const resultado = await respuesta.json();
-
         if (!respuesta.ok) {
-            throw new Error(resultado.mensaje || 'No se pudo eliminar el producto');
+
+            const mensaje = await obtenerMensajeError(
+                respuesta,
+                'No se pudo eliminar el producto'
+            );
+
+            throw new Error(mensaje);
         }
 
-        alert('Producto eliminado correctamente');
         await cargarProductos();
 
+        alert('Producto eliminado correctamente.');
+
     } catch (error) {
+
+        console.error('Error:', error);
+
         alert(error.message);
     }
 }
 
-document.getElementById('tablaProductos').addEventListener('click', (evento) => {
-    const boton = evento.target.closest('button[data-action]');
+
+tablaProductos.addEventListener('click', event => {
+
+    const boton = event.target.closest('button[data-action]');
 
     if (!boton) return;
 
+    const accion = boton.dataset.action;
     const id = boton.dataset.id;
-    const producto = productos.find(p => p.id === id);
 
-    if (!producto) return;
-
-    if (boton.dataset.action === 'editar') {
-        abrirFormulario(producto);
+    if (accion === 'edit') {
+        editarProducto(id);
     }
 
-    if (boton.dataset.action === 'eliminar') {
+    if (accion === 'delete') {
         eliminarProducto(id);
     }
 });
 
-document.getElementById('busqueda').addEventListener('input', mostrarProductos);
-document.getElementById('filtroCategoria').addEventListener('change', mostrarProductos);
-document.getElementById('ordenProductos').addEventListener('change', mostrarProductos);
-document.getElementById('filtroDisponibilidad').addEventListener('change', mostrarProductos);
+
+btnNuevoProducto.addEventListener('click', abrirFormulario);
+
+btnCerrarModal.addEventListener('click', cerrarFormulario);
+
+btnCancelarModal.addEventListener('click', cerrarFormulario);
+
+
+modalProducto.addEventListener('click', event => {
+
+    if (event.target === modalProducto) {
+        cerrarFormulario();
+    }
+});
+
+
+busqueda.addEventListener('input', mostrarProductos);
+
+filtroCategoria.addEventListener('change', mostrarProductos);
+
+ordenProductos.addEventListener('change', mostrarProductos);
+
+filtroDisponibilidad.addEventListener('change', mostrarProductos);
+
 
 cargarProductos();
-
